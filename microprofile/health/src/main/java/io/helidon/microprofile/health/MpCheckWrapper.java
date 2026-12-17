@@ -67,7 +67,7 @@ class MpCheckWrapper implements MpHealthCheck {
         org.eclipse.microprofile.health.HealthCheckResponse response;
         try {
             response = delegate.call();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | AssertionError e) {
             LOGGER.log(System.Logger.Level.ERROR, "Unexpected failure of health check " + name, e);
             return HealthCheckResponse.builder()
                     .status(HealthCheckResponse.Status.DOWN)

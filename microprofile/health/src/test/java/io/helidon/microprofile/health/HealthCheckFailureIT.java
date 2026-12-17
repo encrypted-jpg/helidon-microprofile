@@ -28,6 +28,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.HealthCheckResponse;
+import org.eclipse.microprofile.health.Liveness;
 import org.eclipse.microprofile.health.Readiness;
 import org.eclipse.microprofile.health.Startup;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 @HelidonTest
 @AddBean(HealthCheckFailureIT.DiscoveryFailure.class)
 @AddBean(HealthCheckFailureIT.ExecutionFailure.class)
+@AddBean(HealthCheckFailureIT.AssertionFailure.class)
 class HealthCheckFailureIT {
     private static final String NAMED_CHECK = "NamedCheck";
 
@@ -64,6 +66,13 @@ class HealthCheckFailureIT {
                            .toList(),
                    hasItem("DOWN"));
         assertCheck(getHealth("health/ready", 200, "UP"), NAMED_CHECK, "UP");
+    }
+
+    @Test
+    void reportsDownWhenCheckThrowsAssertionError() {
+        String path = "health/live/AssertionCheck";
+        getHealth(path, 503, "DOWN");
+        getHealth(path, 200, "UP");
     }
 
     private static void assertCheck(JsonObject json, String name, String status) {
@@ -108,6 +117,20 @@ class HealthCheckFailureIT {
                 throw new IllegalStateException("Check execution failed");
             }
             return HealthCheckResponse.up(NAMED_CHECK);
+        }
+    }
+
+    @Liveness
+    public static class AssertionFailure implements HealthCheck {
+        private final AtomicInteger calls = new AtomicInteger();
+
+        @Override
+        public HealthCheckResponse call() {
+            // Succeed at name discovery, fail the first probe, then recover.
+            if (calls.incrementAndGet() == 2) {
+                throw new AssertionError("Check assertion failed");
+            }
+            return HealthCheckResponse.up("AssertionCheck");
         }
     }
 }
